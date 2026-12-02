@@ -260,5 +260,12 @@
       "github": "https://github.com/VectoreeAI/",
       "discord": "https://discord.gg/SgbKCtqEgT"
     }
+  },
+  "integrations": {
+    "posthog": {
+      "apiKey": "phc_Cg3VQpQm9ApMFKsRzzddzRfAjtTyW5yoCAhAABwSDak7",
+      "apiHost": "https://us.i.posthog.com",
+      "sessionRecording": false
+    }
   }
 }
