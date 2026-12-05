@@ -60,11 +60,110 @@ npx @vectoree/cli ai status
 
 - `/api/v1/audio/speech` — 文本转语音（TTS）
 - `/api/v1/audio/transcriptions` — 语音转文本（STT）
-- `/api/v1/images` — 图像生成
+- `/api/v1/images`（`/images/generations`）、`/api/v1/images/edits` — 图像生成与编辑
 - `/api/v1/videos` — 视频生成
 - `/api/v1/embeddings` — 文本 Embeddings
 
 用 `ai models list --output-modality speech` 查找 TTS slug。不要把 TTS slug 发给 `ai chat`。
+
+## 用 OpenAI SDK 生图 / 改图
+
+`client.images.generate()` 打 `/api/v1/images/generations`（与 `/api/v1/images` 相同）；`client.images.edit()` 打 `/api/v1/images/edits`。在 Model Plaza 选一个 GPT Image slug，下面的 slug 只是示例。
+
+```python
+import base64
+from openai import OpenAI
+
+client = OpenAI(base_url="https://vectoree.ai/api/v1", api_key="sk-ve-v1-your-key")
+
+img = client.images.generate(
+    model="openai/gpt-image-2.5",
+    prompt="A watercolor fox",
+    size="1024x1024",
+    quality="high",
+    output_format="webp",
+    output_compression=80,
+)
+open("fox.webp", "wb").write(base64.b64decode(img.data[0].b64_json))
+
+edit = client.images.edit(
+    model="openai/gpt-image-2.5",
+    image=[open("room.png", "rb"), open("sofa.png", "rb")],
+    prompt="Put the sofa in the room",
+)
+```
+
+GPT Image 固定返回 `data[].b64_json`。
+
+**透传给 GPT Image 的字段：** `n`（1–10）、`size`（`auto` 或 `宽x高`）、`quality`（`auto`、`low`、`medium`、`high`；模型支持时还有 `xhigh` / `max`）、`background`（`transparent` 需配 `png` 或 `webp`）、`output_format`（`png`、`webp`、`jpeg`、`gif`、`svg`）、`output_compression`（0–100，仅 `webp` / `jpeg`）、`moderation`、`safety_identifier`、`user`、`complexity`，edits 还有 `input_fidelity`。只转发你传了的字段，网关不补默认值；不传 `size` 即为模型的 `auto`。
+
+**edits 入参：** multipart（SDK 默认）用 `image` 或 `image[]`（1–16 张 PNG / WEBP / JPEG），可选一张 PNG `mask` **或** `markup`（二者不能同时用）。也支持 JSON：`images: [{"image_url": "https://..." 或 "data:image/png;base64,..."}]`，`mask` / `markup` 同样是对象。不支持 `file_id`，因为网关不代理 Files API。
+
+**GIF：** `output_format="gif"`，可选 `frame_count`（2–16）、`frame_duration_ms`（≥ 20）；不能带 `mask` / `markup`，不能设 `output_compression`。
+**SVG：** `output_format="svg"` 且 `n=1`，可选 `svg={"model": ...}`（multipart 写 `svg[model]`）；不能设 `output_compression`。
+GIF / SVG 需要上游模型开通 preview / 项目权限。没开通时返回 **HTTP 400**，`error.metadata.upstreamReasons` 里带 `upstream_feature_not_permitted`，不会假装成功。
+
+**限制与错误：**
+- 单次请求（所有文件合计）须小于 **50 MB**，单个文件也须小于 50 MB，比 OpenAI 官方的 16 × 50 MB 更严。超出返回 413。
+- 生成与编辑在 OpenAI Images 渠道支持 `stream=true`。`partial_images` 仅在流式请求中可用，取整数 `0`–`3`；`0` 表示只请求最终图。GIF/SVG 不能与 `stream=true` 或 `partial_images` 同用。异步模式与流式同时启用返回 400。流式接受 `Idempotency-Key`，但不做去重，断线后不能续传或重放。
+- `response_format` 为遗留字段：`b64_json` 照收，GPT Image 上传 `url` 返回 400。
+- 取值不合法返回 **400**（`INVALID_INPUT`、`GATEWAY_PARAM_UNSUPPORTED`；模型没有能处理该请求的绑定时为 `GATEWAY_EGRESS_UNSUPPORTED`）。上游拒绝时，`error.metadata.upstreamReasons` 会带 `upstream_code=...` / `upstream_param=...` 等安全标识。
+- 未知字段不报错，会列在响应头 `X-Vectoree-Degraded-Fields` 里。
+- 没有可用渠道时返回 **HTTP 503** JSON `{"error": {"code": "GATEWAY_NO_AVAILABLE_CHANNEL", ...}}`（SDK 抛 `InternalServerError`），不是 404 页面。
+- 大图耗时较长时，可传 `async: true`（或 `Prefer: respond-async`）后轮询 `/api/v1/images/jobs/{id}`；带 `Idempotency-Key` 可安全重试。
+
+### Gemini 生图模型
+
+Gemini 生图 slug 同样用 `client.images.generate()`。网关会向 Gemini 发一次文生图 `generateContent` 请求，返回一张图，放在 `data[0].b64_json` 里（`output_format` 跟随图片类型，默认 `png`）。
+
+```python
+img = client.images.generate(
+    model="google/gemini-image-example",  # 在模型广场选 Gemini 生图 slug
+    prompt="A watercolor fox",
+    extra_body={"aspect_ratio": "16:9", "resolution": "2K"},
+)
+```
+
+- `aspect_ratio` 和 `resolution`（`1K` / `2K` / `4K`）会传给 Gemini。不传 `size` 时，`resolution` 也作为计费的尺寸档位。
+- `size`、`quality`、`moderation` 等字段会被忽略，并列在 `X-Vectoree-Degraded-Fields` 响应头里。
+- Gemini 绑定不支持：参考图和 `/images/edits`、`mask` / `markup`、`n > 1`、非 `png` 的 `output_format`（含 GIF / SVG）、非 `auto` 的 `background`、`output_compression`、`input_fidelity`、`partial_images`、`response_format: "url"`。网关会尝试该模型的其他绑定；都不支持时返回 **HTTP 400** `GATEWAY_EGRESS_UNSUPPORTED`。
+- Gemini 没有返回图片时（例如被安全策略拦截），请求失败，不会返回 `data` 为空的 200。
+
+## 用 Google GenAI SDK 调用
+
+谷歌官方 SDK 只要改 base URL 和 key 就能用。请求打到 `/v1beta/models/{model}:generateContent` 和 `:streamGenerateContent`（`/v1/...` 同义）。
+
+```python
+from google import genai
+
+client = genai.Client(
+    api_key="sk-ve-v1-your-key",
+    http_options={"base_url": "https://vectoree.ai"},
+)
+resp = client.models.generate_content(model="gemini-2.5-flash", contents="Hello")
+print(resp.text)
+```
+
+```ts
+import { GoogleGenAI } from '@google/genai';
+
+const ai = new GoogleGenAI({
+  apiKey: 'sk-ve-v1-your-key',
+  httpOptions: { baseUrl: 'https://vectoree.ai' },
+});
+const resp = await ai.models.generateContent({ model: 'gemini-2.5-flash', contents: 'Hello' });
+```
+
+- **Key：** SDK 发 `x-goog-api-key`，这个头可用。`Authorization: Bearer` 和 `x-api-key` 也可以；同时带多个时，Bearer 优先，其次 `x-api-key`。不接受 URL 里的 `?key=`。`pk_` / `ik_` 返回 403。
+- **模型：** 路径里的模型优先于 body。`models/` 前缀会去掉。先查别名，再查已有 slug；不带 `/` 的裸名（如 `gemini-2.5-flash`）变成 `google/gemini-2.5-flash`，带 `/` 的原样使用。
+- **出图：** `responseModalities: ["TEXT", "IMAGE"]` 只能配 `generateContent`，图片以 `inlineData` part 返回。流式 + `IMAGE` 返回 400。
+- **错误：** `/v1/*` 和 `/v1beta/*` 的错误是谷歌格式 `{"error": {"code", "message", "status", "details"}}`，SDK 会照常抛 `APIError`。未知路径同样返回 JSON 404。`/api/v1/*` 的错误仍是 OpenAI 格式。
+
+## 用 Chat Completions 出图
+
+支持出图的模型，在 `/api/v1/chat/completions` 里传 `modalities: ["text", "image"]` 也能返回图片。只在**非流式**请求下生效；`stream: true` 只返回文本，不带图片。
+
+图片放在 `choices[0].message.images`，形如 `[{"type": "image_url", "image_url": {"url": "data:image/png;base64,..."}}]`。`message.content` 仍是字符串。
 
 ## 定价
 

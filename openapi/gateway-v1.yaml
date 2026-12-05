@@ -131,7 +131,10 @@ paths:
   /api/v1/gemini/generateContent:
     post:
       summary: Gemini generateContent
-      description: Model is supplied in the JSON body (not the path).
+      description: |
+        Model is supplied in the JSON body (not the path).
+        `generationConfig.responseModalities` containing `IMAGE` is supported
+        here (non-streamed) and returns images as `inlineData` parts.
       tags: [Gateway]
       security:
         - bearerAuth: []
@@ -142,12 +145,86 @@ paths:
   /api/v1/gemini/streamGenerateContent:
     post:
       summary: Gemini generateContent (SSE)
+      description: |
+        `responseModalities` containing `IMAGE` cannot be combined with streaming;
+        such requests return 400 `INVALID_INPUT`. Use `generateContent` instead.
       tags: [Gateway]
       security:
         - bearerAuth: []
       responses:
         '200':
           description: Gemini SSE stream
+
+  /v1beta/models/{model}:generateContent:
+    post:
+      summary: Google GenAI generateContent (official path)
+      description: |
+        Official Google GenAI path for the Google SDKs (`@google/genai`, `google-genai`).
+        `/v1/models/{model}:generateContent` is a synonym; the ingress version does
+        not change the upstream version. The `:` may also be sent as `%3A`.
+
+        `{model}` (an optional `models/` prefix is stripped) overrides any `model` in
+        the body and resolves as: alias -> existing slug -> `google/{model}` when it
+        contains no `/`.
+
+        Auth: `x-goog-api-key`, `Authorization: Bearer` or `x-api-key`
+        (priority Bearer > `x-api-key` > `x-goog-api-key`). `?key=` is not accepted.
+        `pk_` / `ik_` keys return 403.
+
+        Errors on `/v1/*` and `/v1beta/*` use Google's envelope
+        `{ "error": { "code", "message", "status", "details" } }`, including 404
+        for unknown paths.
+      tags: [Gateway]
+      security:
+        - bearerAuth: []
+        - googApiKey: []
+      parameters:
+        - $ref: '#/components/parameters/GoogleModelPath'
+      responses:
+        '200':
+          description: Gemini generateContent response
+        '400':
+          $ref: '#/components/responses/GoogleError'
+        '401':
+          $ref: '#/components/responses/GoogleError'
+        '403':
+          $ref: '#/components/responses/GoogleError'
+        '404':
+          $ref: '#/components/responses/GoogleError'
+        '503':
+          $ref: '#/components/responses/GoogleError'
+
+  /v1beta/models/{model}:streamGenerateContent:
+    post:
+      summary: Google GenAI streamGenerateContent (official path, SSE)
+      description: |
+        Same as `:generateContent`, but always streams SSE (as with `?alt=sse`).
+        `/v1/models/{model}:streamGenerateContent` is a synonym.
+        `responseModalities` containing `IMAGE` is rejected with 400 `INVALID_ARGUMENT`;
+        use `:generateContent` for image output.
+      tags: [Gateway]
+      security:
+        - bearerAuth: []
+        - googApiKey: []
+      parameters:
+        - $ref: '#/components/parameters/GoogleModelPath'
+        - name: alt
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [sse]
+      responses:
+        '200':
+          description: Gemini SSE stream
+        '400':
+          $ref: '#/components/responses/GoogleError'
+        '401':
+          $ref: '#/components/responses/GoogleError'
+        '403':
+          $ref: '#/components/responses/GoogleError'
+        '503':
+          $ref: '#/components/responses/GoogleError'
 
   /api/v1/embeddings:
     post:
@@ -243,46 +320,133 @@ paths:
       description: |
         Sync by default. Pass `async: true` or `Prefer: respond-async` for a job.
         Send `Idempotency-Key` to safely retry after client/proxy timeouts.
+
+        Same handler as `/api/v1/images/generations` (the OpenAI SDK
+        `images.generate()` path). GPT Image fields are passed through to
+        OpenAI Images bindings; see `ImageGenerationRequest`.
+
+        Gemini image bindings are text-to-image only and return one image as
+        `b64_json` (`output_format` follows the upstream MIME type, default
+        `png`). `aspect_ratio` and `resolution` map to Gemini `imageConfig`.
+        `size`, `quality` and other advisory fields are ignored and listed in
+        `X-Vectoree-Degraded-Fields`. Reference images, `/images/edits`,
+        `mask`/`markup`, `n > 1`, non-png `output_format`, GIF/SVG,
+        `partial_images`, `background` other than `auto`,
+        `output_compression`, `input_fidelity` and `response_format: url` are
+        rejected by the Gemini binding with `GATEWAY_EGRESS_UNSUPPORTED`; the
+        gateway then tries the model's other bindings.
       tags: [Gateway]
       security:
         - bearerAuth: []
       parameters:
-        - name: Idempotency-Key
-          in: header
-          required: false
-          schema:
-            type: string
-        - name: Prefer
-          in: header
-          required: false
-          schema:
-            type: string
-            example: respond-async
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/PreferAsync'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [model, prompt]
-              properties:
-                model:
-                  type: string
-                prompt:
-                  type: string
-                async:
-                  type: boolean
-                aspect_ratio:
-                  type: string
-                resolution:
-                  type: string
-                n:
-                  type: integer
+              $ref: '#/components/schemas/ImageGenerationRequest'
       responses:
         '200':
-          description: Generated image payload
+          $ref: '#/components/responses/ImagesResponse'
         '202':
           description: Async job accepted (`polling_url`)
+        '400':
+          $ref: '#/components/responses/ImageRequestError'
+        '503':
+          $ref: '#/components/responses/NoAvailableChannel'
+
+  /api/v1/images/generations:
+    post:
+      summary: Generate images (OpenAI SDK path)
+      description: |
+        Alias of `POST /api/v1/images`, used by the OpenAI SDK
+        `client.images.generate()` with `base_url=https://vectoree.ai/api/v1`.
+        Auth, rate limits, async jobs, idempotency and billing are identical.
+      tags: [Gateway]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/PreferAsync'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImageGenerationRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ImagesResponse'
+        '202':
+          description: Async job accepted (`polling_url`)
+        '400':
+          $ref: '#/components/responses/ImageRequestError'
+        '503':
+          $ref: '#/components/responses/NoAvailableChannel'
+
+  /api/v1/images/edits:
+    post:
+      summary: Edit images (OpenAI SDK `images.edit()`)
+      description: |
+        Edit or combine 1–16 input images, optionally with a `mask` or a
+        `markup` image (not both). Served by OpenAI Images bindings only;
+        the request is sent upstream to `/images/edits` in the same shape it
+        arrived in (multipart stays multipart, JSON stays JSON).
+
+        Limits:
+        - Input images: PNG, WEBP or JPEG (checked by file signature).
+          `mask` and `markup` must be PNG. Each file must be under 50 MB.
+        - **The whole request must be under 50 MB** (gateway limit; stricter
+          than OpenAI's 16 × 50 MB). Larger requests are rejected with 413.
+        - JSON `file_id` references are not supported (the gateway does not
+          proxy the OpenAI Files API); send `image_url` or use multipart.
+        - Mask size, alpha channel and dimensions are checked by the upstream.
+
+        Async jobs and `Idempotency-Key` work as on `/api/v1/images`.
+      tags: [Gateway]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/PreferAsync'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImageEditMultipartRequest'
+            encoding:
+              image:
+                contentType: image/png, image/webp, image/jpeg
+              image[]:
+                contentType: image/png, image/webp, image/jpeg
+              mask:
+                contentType: image/png
+              markup:
+                contentType: image/png
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImageEditJsonRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ImagesResponse'
+        '202':
+          description: Async job accepted (`polling_url`)
+        '400':
+          $ref: '#/components/responses/ImageRequestError'
+        '413':
+          description: |
+            Request too large. A single file over 50 MB, or all files in one
+            request together over 50 MB, returns this OpenAI-shaped JSON error
+            from the gateway.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenAIError'
+        '503':
+          $ref: '#/components/responses/NoAvailableChannel'
 
   /api/v1/images/jobs/{jobId}:
     get:
@@ -413,7 +577,122 @@ components:
       type: http
       scheme: bearer
       description: Scoped project API key `sk-ve-v1-...` (not `ik_...`).
+    googApiKey:
+      type: apiKey
+      in: header
+      name: x-goog-api-key
+      description: |
+        Google SDK header, accepted only on `/v1/*` and `/v1beta/*` (and the Model
+        Gateway chain). Same key types as `bearerAuth`.
+  parameters:
+    GoogleModelPath:
+      name: model
+      in: path
+      required: true
+      description: Model name or gateway slug, e.g. `gemini-2.5-flash` or `models/gemini-2.5-flash`.
+      schema:
+        type: string
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+    PreferAsync:
+      name: Prefer
+      in: header
+      required: false
+      schema:
+        type: string
+        example: respond-async
   responses:
+    GoogleError:
+      description: Google-shaped error envelope (used on `/v1/*` and `/v1beta/*`).
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                type: object
+                required: [code, message, status]
+                properties:
+                  code:
+                    type: integer
+                    example: 400
+                  message:
+                    type: string
+                  status:
+                    type: string
+                    example: INVALID_ARGUMENT
+                  details:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+    ImagesResponse:
+      description: |
+        Generated / edited images. GPT Image models always return
+        `data[].b64_json`. Unknown request fields, and fields a binding cannot
+        honour (for example `resolution` on GPT Image), are listed in the
+        `X-Vectoree-Degraded-Fields` response header instead of failing.
+      headers:
+        X-Vectoree-Image-Job-Id:
+          schema:
+            type: string
+        X-Vectoree-Degraded-Fields:
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ImagesResponse'
+    ImageRequestError:
+      description: |
+        The request was rejected. Never rewritten to 503. `error.code` is one of:
+        - `INVALID_INPUT`: field validation (see the request schema), or the
+          upstream rejected the request. `error.metadata.upstreamReasons`
+          then carries safe identifiers such as `upstream_code=invalid_value`,
+          `upstream_param=size`, `upstream_type=invalid_request_error` (the
+          provider's message text is not copied). `upstream_feature_not_permitted`
+          means the upstream organization lacks access to a gated feature
+          (GIF / SVG preview, organization verification).
+        - `GATEWAY_EGRESS_UNSUPPORTED`: no binding of this model can serve the
+          request (for example `/images/edits` or `output_format: gif` on a
+          model without an OpenAI Images binding, or a reference image / `n > 1`
+          on a model bound only to Gemini).
+        - `GATEWAY_PARAM_UNSUPPORTED`: the value is not valid for the bound
+          model (for example `response_format: url` or `quality: hd` on GPT Image).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OpenAIError'
+          example:
+            error:
+              message: Model "openai/gpt-image-2.5" rejected the request parameters.
+              type: invalid_request_error
+              code: INVALID_INPUT
+              param: null
+              metadata:
+                upstreamReasons:
+                  - upstream_feature_not_permitted
+                  - upstream_code=gif_preview_not_enabled
+    NoAvailableChannel:
+      description: |
+        No upstream channel is currently available (none bound, disabled,
+        circuit open, or every channel failed). Always an OpenAI-shaped JSON
+        error, never an HTML 404; the OpenAI SDK raises `InternalServerError`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OpenAIError'
+          example:
+            error:
+              message: Model "openai/gpt-image-2.5" is temporarily unavailable.
+              type: server_error
+              code: GATEWAY_NO_AVAILABLE_CHANNEL
+              param: null
     GatewayError:
       description: OpenAI-shaped error
       content:
@@ -468,6 +747,219 @@ components:
             cost:
               type: number
               description: Optional upstream cost (OpenRouter); not used for Vectoree billing.
+    ImageGptFields:
+      type: object
+      description: |
+        GPT Image fields, passed through to OpenAI Images bindings. Only fields
+        you send are forwarded; the gateway adds no defaults for `size`, `n`,
+        `output_format` or `output_compression`. Model-specific limits
+        (`xhigh` / `max`, custom sizes, `input_fidelity` support, GIF size
+        limits) are enforced by the upstream. On non-OpenAI image bindings,
+        GPT-only fields (`background` other than `auto`, `output_format` other
+        than `png`, `output_compression`, GIF / SVG fields) return
+        `GATEWAY_EGRESS_UNSUPPORTED`; `moderation`, `safety_identifier`,
+        `user` and `complexity` are listed in `X-Vectoree-Degraded-Fields`.
+      properties:
+        n:
+          type: integer
+          minimum: 1
+          maximum: 10
+          description: Must be 1 when `output_format` is `svg`.
+        size:
+          type: string
+          description: '`auto` or `WIDTHxHEIGHT`, for example `1024x1024`.'
+          example: 1024x1024
+        quality:
+          type: string
+          enum: [auto, low, medium, high, xhigh, max]
+          description: |
+            `xhigh` / `max` only on models that support them. Legacy
+            `standard` / `hd` are rejected on GPT Image bindings.
+        background:
+          type: string
+          enum: [transparent, opaque, auto]
+          description: '`transparent` requires `output_format` `png` or `webp` (or unset).'
+        output_format:
+          type: string
+          enum: [png, webp, jpeg, gif, svg]
+          description: |
+            `gif` and `svg` need upstream preview / project access for the model.
+            Without it the request fails with 400 `upstream_feature_not_permitted`
+            (never a fake success, never 503).
+        output_compression:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Only with an explicit `output_format` of `webp` or `jpeg`.
+        moderation:
+          type: string
+          enum: [low, auto]
+        safety_identifier:
+          type: string
+          maxLength: 128
+        user:
+          type: string
+          description: Legacy end-user id. When both are sent, the upstream gives `safety_identifier` precedence.
+        complexity:
+          type: string
+          enum: [low, medium, high]
+        frame_count:
+          type: integer
+          minimum: 2
+          maximum: 16
+          description: GIF only.
+        frame_duration_ms:
+          type: integer
+          minimum: 20
+          description: GIF only. The upstream rounds to 10 ms.
+        svg:
+          type: object
+          description: SVG only. In multipart send `svg[model]`.
+          properties:
+            model:
+              type: string
+        stream:
+          type: boolean
+          enum: [false]
+          description: Streaming is not available yet; `true` returns 400.
+        partial_images:
+          type: integer
+          description: Requires streaming, which is not available yet; any value returns 400.
+        response_format:
+          type: string
+          enum: [b64_json, url]
+          deprecated: true
+          description: |
+            Legacy. GPT Image always returns `b64_json`: `b64_json` is accepted
+            and not forwarded; `url` returns 400. On URL-only bindings
+            `b64_json` downloads the image and returns base64.
+        aspect_ratio:
+          type: string
+          description: |
+            Vectoree extension, used only when `size` is absent. On GPT Image
+            `1:1`, `3:2` and `2:3` map to sizes; other ratios return 400.
+            On Gemini bindings it is sent as `imageConfig.aspectRatio`.
+          example: '3:2'
+        resolution:
+          type: string
+          enum: ['1K', '2K', '4K']
+          description: |
+            Vectoree extension. Degraded (ignored with a header) on GPT Image.
+            On Gemini bindings it is sent as `imageConfig.imageSize`. When
+            `size` is absent it is also the size dimension used for pricing.
+    ImageGenerationRequest:
+      allOf:
+        - $ref: '#/components/schemas/ImageGptFields'
+        - type: object
+          required: [model, prompt]
+          properties:
+            model:
+              type: string
+              example: openai/gpt-image-2.5
+            prompt:
+              type: string
+              maxLength: 32000
+            async:
+              type: boolean
+    ImageEditMultipartRequest:
+      allOf:
+        - $ref: '#/components/schemas/ImageGptFields'
+        - type: object
+          required: [model, prompt]
+          description: |
+            OpenAI SDK default. Text fields are sent as strings and converted
+            (`n`, `output_compression`, `frame_count`, `frame_duration_ms` as
+            integers; `stream` / `async` as booleans). Send input images as
+            `image` (one) or `image[]` (several, up to 16 combined).
+          properties:
+            model:
+              type: string
+            prompt:
+              type: string
+              maxLength: 32000
+            image:
+              type: string
+              format: binary
+            image[]:
+              type: array
+              maxItems: 16
+              items:
+                type: string
+                format: binary
+            mask:
+              type: string
+              format: binary
+              description: PNG. Not with `markup`, not with `output_format` `gif`.
+            markup:
+              type: string
+              format: binary
+              description: PNG. Not with `mask`, not with `output_format` `gif`.
+            input_fidelity:
+              type: string
+              enum: [high, low]
+            async:
+              type: boolean
+    ImageReference:
+      type: object
+      required: [image_url]
+      properties:
+        image_url:
+          type: string
+          description: '`https://` URL or `data:image/...;base64,` URL. `file_id` is not supported.'
+    ImageEditJsonRequest:
+      allOf:
+        - $ref: '#/components/schemas/ImageGptFields'
+        - type: object
+          required: [model, prompt, images]
+          properties:
+            model:
+              type: string
+            prompt:
+              type: string
+              maxLength: 32000
+            images:
+              type: array
+              minItems: 1
+              maxItems: 16
+              items:
+                $ref: '#/components/schemas/ImageReference'
+            mask:
+              $ref: '#/components/schemas/ImageReference'
+            markup:
+              $ref: '#/components/schemas/ImageReference'
+            input_fidelity:
+              type: string
+              enum: [high, low]
+            async:
+              type: boolean
+    ImagesResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        created:
+          type: integer
+        model:
+          type: string
+        request_id:
+          type: string
+        output_format:
+          type: string
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              b64_json:
+                type: string
+              url:
+                type: string
+                description: Only from URL-returning (non-GPT Image) bindings.
+              revised_prompt:
+                type: string
+        usage:
+          type: object
+          additionalProperties: true
     OpenAIError:
       type: object
       required: [error]
@@ -486,3 +978,7 @@ components:
             param:
               type: string
               nullable: true
+            metadata:
+              type: object
+              additionalProperties: true
+              description: Optional details, for example `upstreamReasons` on image 400s.
