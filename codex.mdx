@@ -8,7 +8,7 @@ Use this when you want **Codex** to call models through Vectoree instead of a Ch
 You need a Vectoree account. The setup script signs you in with the same **device-code** flow as `npx @vectoree/cli login --use-device-code`, then lets you pick:
 
 1. **Project key** (`sk-ve-v1-...`) — pick a project and mint a scoped gateway key
-2. **Employee key** (`ek-ve-v1-...`) — pick an org where you have an active Employee AI seat (rotates that seat's key)
+2. **Employee key** (`ek-ve-v1-...`) — pick an org where you have an active Employee AI seat (reuses a key already saved on this machine, or creates a new one; never revokes existing keys)
 3. **Paste** an existing key (or set `VECTOREE_API_KEY` / reuse `.vectoree/config.json` from `vectoree link`)
 
 Do not use the instance master key (`ik_`).
@@ -26,6 +26,19 @@ bash <(curl -fsSL https://vectoree.ai/scripts/codex-vectoree-setup.sh)
 ### Windows (PowerShell)
 
 ```powershell
+irm https://vectoree.ai/scripts/codex-vectoree-setup.ps1 | iex
+```
+
+If a key is already saved on this machine, the script reuses it; otherwise it creates a new one. It never revokes your existing keys. To get a new key, add `--force-new-key` at the end of the command and run it again:
+
+```bash
+bash <(curl -fsSL https://vectoree.ai/scripts/codex-vectoree-setup.sh) --force-new-key
+```
+
+`irm ... | iex` does not take `--force-new-key` as an argument. To get a new key in PowerShell, set the environment variable first:
+
+```powershell
+$env:VECTOREE_FORCE_NEW_KEY='1'
 irm https://vectoree.ai/scripts/codex-vectoree-setup.ps1 | iex
 ```
 
@@ -48,7 +61,7 @@ https://raw.githubusercontent.com/VectoreeAI/vectoree-skills/main/skills/vectore
 
 1. Install Codex CLI (`npm install -g @openai/codex`) or the ChatGPT desktop app.
 2. Launch it once so `~/.codex` exists.
-3. Have a Vectoree account ready. Prefer menu **1** (project key) or **2** (employee key) so the script opens a browser and mints the key. Optional: set `VECTOREE_API_KEY` to skip login.
+3. Have a Vectoree account ready. If a key is already saved on this machine, the script reuses it; otherwise prefer menu **1** (project key) or **2** (employee key) so the script can sign you in and create a new one. Optional: set `VECTOREE_API_KEY` to skip login.
 
 ## What the menu does
 
@@ -201,5 +214,6 @@ Fully quit and reopen ChatGPT / Codex afterward so the desktop UI reloads accoun
 
 ## Related
 
+- [Employee AI: connect your tools](/employee-ai) — use an employee key, and update your local config after you switch to a new key
 - [CLI setup](/quickstart) — skill install, `login`, `link`, Tool Hub MCP
 - Agent playbook C07: [model-gateway.md](https://raw.githubusercontent.com/VectoreeAI/vectoree-skills/main/skills/vectoree/scenarios/model-gateway.md)

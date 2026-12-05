@@ -1,0 +1,57 @@
+---
+title: "项目 Key：让应用调用 Vectoree"
+sidebarTitle: "项目 Key"
+description: "项目 Key 是什么、怎么拿到、放在哪里，以及和员工 Key 的区别。"
+---
+
+项目 Key 给**你的应用**用：应用的后端拿它调用 Vectoree 的模型网关、登录、数据库、存储、Tool Hub 等能力，费用从组织钱包扣。格式是 `sk-ve-v1-...`。
+
+如果你是想让团队成员在 Cursor、Claude Code、Codex 里用模型，要的是员工 Key，见[员工 AI：接入你的工具](/zh/employee-ai)。
+
+## 拿到项目 Key
+
+任选一种：
+
+- **命令行（推荐）**：在应用仓库里执行下面两条命令。`link` 会让你选择或创建项目，并把 Key 写进 `.vectoree/`。
+
+  ```bash
+  npx @vectoree/cli login
+  npx @vectoree/cli link
+  ```
+
+- **控制台**：登录后打开 [API Keys](https://vectoree.ai/dashboard/api-keys)，在对应项目下创建。Key 只在创建时完整显示一次，请立即保存。
+
+完整的接入步骤见 [CLI 接入](/zh/quickstart)。
+
+## 权限范围
+
+每把项目 Key 带有权限范围，只能调用范围内的能力，例如：
+
+- `auth:*`：让你的后端调用登录相关接口，见[身份认证](/zh/auth)。
+- `tools:*`：调用 Tool Hub，见 [Tool Hub](/zh/tools)。
+
+Tool Hub 上线前创建的 Key 不带 `tools:*`，重新执行一次 `vectoree link` 即可。
+
+## 放在哪里
+
+项目 Key 只能放在服务端，用环境变量传给应用：
+
+```bash
+VECTOREE_API_KEY=sk-ve-v1-... # 只放服务端
+```
+
+- 不要写进前端代码，也不要用 `NEXT_PUBLIC_`、`VITE_` 这类会打包进浏览器的变量名。
+- 不要提交进代码仓库，不要贴进聊天窗口。
+- 浏览器里需要标识项目时，用 Publishable Key（`pk_...`），它可以公开，但不能代替项目 Key 调用服务端接口。
+
+## 和其他 Key 的区别
+
+| Key | 格式 | 给谁用 | 放在哪里 |
+| --- | --- | --- | --- |
+| 项目 Key | `sk-ve-v1-...` | 你的应用 | 应用服务端环境变量 |
+| 员工 Key | `ek-ve-v1-...` | 团队成员在编码工具里用 | 成员自己的工具配置 |
+| Publishable Key | `pk_...` | 浏览器里标识项目 | 前端，可公开 |
+
+## 计费
+
+项目 Key 产生的用量记在所属组织名下，从组织钱包扣费。付费用量生效前，先在控制台给组织钱包充值。

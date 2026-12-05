@@ -1,0 +1,73 @@
+---
+title: "在 Cursor 中使用 Vectoree"
+description: "在 Cursor 里填自定义 Base URL 和 API Key，接入 Vectoree 模型，附已知限制。"
+---
+
+用本页让 **Cursor** 通过 Vectoree 发送模型请求。你只需要在 Cursor 的设置里填两个值，再添加一个模型名。
+
+## 能得到什么
+
+- 一个 Vectoree Key 调用多家模型，从组织钱包按量付费。
+- 在控制台查看用量。
+- 团队可以用员工 Key，由管理员管 Key、模型和花费。见 [用员工 Key 管理团队 AI 使用](/zh/employee-ai)。
+
+## 准备什么
+
+- 已安装 Cursor。
+- 有一个 Vectoree Key：员工 Key（`ek-ve-v1-...`）或项目 Key（`sk-ve-v1-...`）。见 [用员工 Key 管理团队 AI 使用](/zh/employee-ai) 和 [项目 Key](/zh/project-key)。
+- 知道要加哪个模型，例如 `openai/gpt-6-sol`。模型名可以在 [Model Gateway](/zh/models) 里查。
+
+## 三步接入
+
+**1. 拿到 Key。** 在**我的 AI** 里复制你的员工 Key，或者创建一把项目 Key。见 [用员工 Key 管理团队 AI 使用](/zh/employee-ai) 和 [项目 Key](/zh/project-key)。
+
+**2. 填两个值。** 在 Cursor 里打开 Settings → Models，打开 **Override OpenAI Base URL**，然后设置：
+
+```text
+OpenAI API Key             <你的 Vectoree Key>
+Override OpenAI Base URL   https://vectoree.ai/api/v1
+```
+
+设置项的名称在不同 Cursor 版本里可能不同，找不到时请看 Cursor 官方文档。
+
+**3. 添加模型。** 在同一个 Models 设置里，把 `openai/gpt-6-sol` 添加为自定义模型，然后在聊天或 Agent 的模型选择器里选它。名字必须和目录完全一致。
+
+## 怎么确认接通
+
+在 Cursor 里选好模型，发一句简短的话，确认有回复。控制台的用量里也会出现这次请求。
+
+也可以在 Cursor 之外检查 Key 和地址：
+
+```bash
+curl -s https://vectoree.ai/api/v1/models \
+  -H "Authorization: Bearer <你的 Vectoree Key>"
+```
+
+## 常见问题
+
+**会改动 Cursor 的其他设置吗？**  
+只多了一个 Key 和一个 Base URL。不想再用 Vectoree 时，在同一处设置里把 Base URL 覆盖关掉。
+
+**返回 401。**  
+Key 填错了，或者已经在控制台轮换过、旧 Key 失效了。换成当前的 Key 即可。
+
+**返回 403。**  
+项目 Key 需要 `gateway:chat` 范围。员工 Key 则可能是组织关闭了员工 AI、你的席位被关闭，或模型不在白名单里，见 [用员工 Key 管理团队 AI 使用](/zh/employee-ai)。
+
+**返回 429。**  
+触发了限流或额度上限。在控制台查看用量和上限。
+
+**提示找不到模型，或返回 `BILLING_PRICE_NOT_CONFIGURED`。**  
+模型名写错，或模型还没配价格。从 [Model Gateway](/zh/models) 里复制名字。
+
+## 已知限制
+
+- Vectoree 通过 OpenAI 兼容的聊天端点 `/api/v1/chat/completions` 为 Cursor 提供服务。
+- 模型名必须和目录完全一致，用到的每个模型都要自己添加。
+- 用员工 Key 时，只有组织白名单里的模型可用。
+
+## 其他工具
+
+- [在 Codex 中使用 Vectoree](/zh/codex)
+- [在 Claude Code 中使用 Vectoree](/zh/claude-code)
+- [用员工 Key 管理团队 AI 使用](/zh/employee-ai)

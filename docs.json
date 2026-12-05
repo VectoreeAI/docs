@@ -58,7 +58,11 @@
               {
                 "group": "Agent Integrations",
                 "pages": [
-                  "codex"
+                  "project-key",
+                  "cursor",
+                  "claude-code",
+                  "codex",
+                  "employee-ai"
                 ]
               },
               {
@@ -141,7 +145,11 @@
               {
                 "group": "Agent 集成",
                 "pages": [
-                  "zh/codex"
+                  "zh/project-key",
+                  "zh/cursor",
+                  "zh/claude-code",
+                  "zh/codex",
+                  "zh/employee-ai"
                 ]
               },
               {

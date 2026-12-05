@@ -1,0 +1,142 @@
+---
+title: "Employee AI: connect your team's AI coding tools"
+description: "Admins turn on Employee AI, give members seats and set limits. Members put their employee key into Codex, Claude Code or Cursor."
+---
+
+**Employee AI** gives each member of your team their own employee key, so they can use Vectoree models in Codex, Claude Code and Cursor. All spend comes out of the organization wallet. Admins can set a monthly and a daily limit for each person and see usage in one place.
+
+This page has two parts: how an admin turns it on and manages it, and how a member puts the key into their own tools.
+
+## Admins: turn on and manage Employee AI
+
+Only an organization **owner** or **admin** can change these settings. First open your organization space: click the organization name at the top of the console, then click the first item in the menu. It reads **Manage** followed by the organization name, for example **Manage Acme** for an organization called Acme.
+
+### 1. Turn on Employee AI
+
+1. Open **Employee AI** in the left menu (`/dashboard/organization/employee-ai`) and click **Configuration** at the top right.
+2. Make sure **Enable employee AI** is on (it is on by default) and click **Save**.
+
+Once it is on, owners, admins and developers get a seat automatically. People who join as a member get a seat automatically only while **Auto-seat new members** is on (it is also on by default).
+
+### 2. Give members a seat
+
+1. On the **Employee AI** page, click **Grant seat** above the **Seats** list.
+2. Pick the member. You can also set their monthly cap and daily cap (USD) here. Click **Grant seat**.
+
+Each row in the **Seats** list has an **Active** switch. Turning it off stops that person's employee key from working right away.
+
+### 3. Set limits
+
+All Employee AI spend comes out of the **organization wallet**, one shared balance for the whole team. Top up the wallet under **Billing** in the left menu.
+
+On top of the wallet, you can set a limit for each person. Once they reach it, their requests are blocked:
+
+- **Default caps:** in **Configuration**, fill in **Default monthly cap (USD)** and **Default daily cap (USD)**. New seats start with these values.
+- **Per-person caps:** in the **Seats** list, click the edit button at the end of a row to change that person's **Monthly cap** and **Daily cap**.
+
+Leave a cap empty for no limit. In **Configuration** you can also fill in a **Model allowlist** to limit which models employee keys can use, one model name per line. Leave it empty to allow every model.
+
+### 4. Check usage
+
+- The **Seats** list shows how much each person has spent this month and today.
+- **Usage Analytics** in the left menu shows usage for the whole organization, and **Audit Log** records who changed settings or turned seats on or off.
+
+## Members: put your employee key into your tools
+
+### 1. Get your employee key
+
+1. Sign in to the console, click the organization name at the top, click the first item (**Manage** followed by the organization name) to open your organization space, then open **My AI** in the left menu.
+2. If the page says Employee AI is not enabled, or that you have no active seat, ask an owner or admin of your organization.
+3. Click **Create key** and copy it right away. It is shown only this once.
+
+Employee keys start with `ek-ve-v1-`. The key is yours alone. Do not paste it into a chat, a document or a code repository.
+
+### 2. Put it into your tool
+
+Use any of the three tools below. They all take the same employee key.
+
+#### Codex
+
+**Option 1: one-click script (recommended)**
+
+Run the one-click script from [Integrate with Codex](/codex), choose **employee key**, then choose your organization. The script signs you in when it needs a new key, and writes the config for you. If a key is already saved on this machine, the script reuses it; otherwise it creates a new one. It never revokes your existing keys. To get a new key, add `--force-new-key` at the end of the command and run it again.
+
+**Option 2: manual setup**
+
+Follow the "Manual configuration" steps in [Integrate with Codex](/codex) to edit `~/.codex/config.toml`. In the `[model_providers.vectoree]` section, set `experimental_bearer_token` to your employee key:
+
+```toml
+[model_providers.vectoree]
+name = "Vectoree"
+base_url = "https://vectoree.ai/api/v1/"
+wire_api = "responses"
+experimental_bearer_token = "<your employee key>"
+```
+
+Keep the trailing `/` at the end of `base_url`.
+
+#### Claude Code
+
+Open (or create) `~/.claude/settings.json` and add three entries under `env`:
+
+| Field | Value |
+| --- | --- |
+| `ANTHROPIC_BASE_URL` | `https://vectoree.ai/api` (do not add `/v1` at the end) |
+| `ANTHROPIC_AUTH_TOKEN` | Your employee key |
+| `ANTHROPIC_MODEL` | The model you want, for example `anthropic/claude-sonnet-5.5` |
+
+```json
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "https://vectoree.ai/api",
+    "ANTHROPIC_AUTH_TOKEN": "<your employee key>",
+    "ANTHROPIC_MODEL": "anthropic/claude-sonnet-5.5"
+  }
+}
+```
+
+If the file already has other settings, add only these three entries under `env` and keep everything else. Save, fully quit Claude Code and open it again.
+
+#### Cursor
+
+In Cursor you fill this in by hand in Settings. There is no script:
+
+1. Open Cursor Settings and go to **Models**.
+2. Paste your employee key into **OpenAI API Key**.
+3. Turn on **Override OpenAI Base URL** and enter `https://vectoree.ai/api/v1`.
+4. Add a model to the model list using the full name `openai/gpt-6-sol`, and make sure it is checked.
+5. Pick that model in a chat and send a message. If you get a reply, you are connected.
+
+The model name must match the catalog exactly. To use a different model, find its name in [Model Gateway](/models).
+
+## After you rotate your key
+
+When you click **Rotate key** in **My AI**, the old key stops working right away, and any tool still using it shows a 401 error. Update it based on how you connected:
+
+| How you connected | What to do |
+| --- | --- |
+| Codex one-click script | Run the script again with `--force-new-key` (in PowerShell, set `$env:VECTOREE_FORCE_NEW_KEY='1'` first; see [Integrate with Codex](/codex)), then choose **employee key**. The script creates a new key and writes it into the config. It never revokes your other existing keys. |
+| Codex manual setup | Replace `experimental_bearer_token` in `~/.codex/config.toml` with the new key. |
+| Claude Code | Replace `ANTHROPIC_AUTH_TOKEN` in `~/.claude/settings.json` with the new key, then restart Claude Code. |
+| Cursor | Paste the new key into **OpenAI API Key**. |
+
+If your key leaks, rotate it right away.
+
+## Check your own usage
+
+**My AI** shows how much you have spent this month and today, plus your monthly cap and daily cap. Only an admin can change your caps.
+
+## Troubleshooting
+
+| What you see | Likely cause | What to do |
+| --- | --- | --- |
+| 401, invalid key | The key is wrong, or it was rotated in the console and the old key no longer works | Use your current key. |
+| 403 | Your organization turned off Employee AI, your seat was turned off, or the model is not on the allowlist | Ask an owner or admin. |
+| 429, limit reached | The key works, but you reached your monthly or daily cap | Check usage in **My AI** and ask an admin to raise your cap. |
+| Nothing changed after editing | The tool is still using the old config | Fully quit the tool and open it again. |
+| The tool won't start after editing | The config file has a formatting mistake | Check brackets, quotes and commas, or remove what you added and fill it in again. |
+
+## Related
+
+- [Integrate with Codex](/codex): full steps for the one-click script and manual setup
+- [Model Gateway](/models): available models and their names

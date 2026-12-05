@@ -1,0 +1,121 @@
+---
+title: "Use Claude Code with Vectoree"
+description: "Configure Claude Code via settings.json to route requests through the Vectoree gateway."
+---
+
+Use this page to make **Claude Code** send its model requests through Vectoree instead of an Anthropic account. You change one file, `~/.claude/settings.json`.
+
+## What you get
+
+- One Vectoree key for many models, billed pay as you go from your organization wallet.
+- Usage you can see in the console.
+- A team can use employee keys, so an admin controls keys, models and spend. See [Manage team AI access with employee keys](/employee-ai).
+
+## Before you start
+
+- Claude Code is installed.
+- You have a Vectoree key: an employee key (`ek-ve-v1-...`) or a project key (`sk-ve-v1-...`). See [Manage team AI access with employee keys](/employee-ai) and [Project key](/project-key).
+- You know which model to use, in the `provider/model` form such as `anthropic/claude-sonnet-5.5`. Find model names in [Model Gateway](/models).
+
+## Connect in three steps
+
+**1. Get a key.** Copy your employee key from **My AI**, or create a project key. See [Manage team AI access with employee keys](/employee-ai) and [Project key](/project-key).
+
+**2. Write `~/.claude/settings.json`.** If `CLAUDE_CONFIG_DIR` is set, use that folder instead of `~/.claude`. Add an `env` block, and keep any settings that are already in the file:
+
+```json
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "https://vectoree.ai/api",
+    "ANTHROPIC_AUTH_TOKEN": "<your Vectoree key>",
+    "ANTHROPIC_MODEL": "anthropic/claude-sonnet-5.5"
+  }
+}
+```
+
+| Key | Value |
+| --- | --- |
+| `ANTHROPIC_BASE_URL` | `https://vectoree.ai/api`, without `/v1` |
+| `ANTHROPIC_AUTH_TOKEN` | Your Vectoree key |
+| `ANTHROPIC_MODEL` | The model name, such as `anthropic/claude-sonnet-5.5` |
+
+Write the file in your user folder. Do not put your key in a project's `.claude/settings.json`, which is usually committed to the repository.
+
+**3. Restart Claude Code.** Fully quit it and open it again so it reloads the file.
+
+### One-click setup (optional)
+
+Instead of editing the file by hand, you can run the setup script. It detects Claude Code CLI and Claude Desktop, and lets you switch every detected client, the CLI only, or Desktop only. It signs you in with your browser when it needs a new key, lets you choose an employee key or a project key, backs up your current Claude configuration, and writes the Vectoree settings. If a key is already saved on this machine, the script reuses it; otherwise it creates a new one. It never revokes your existing keys. To get a new key, add `--force-new-key` at the end of the command and run it again.
+
+macOS or Linux:
+
+```bash
+bash <(curl -fsSL https://vectoree.ai/scripts/claude-vectoree-setup.sh)
+```
+
+To get a new key:
+
+```bash
+bash <(curl -fsSL https://vectoree.ai/scripts/claude-vectoree-setup.sh) --force-new-key
+```
+
+Windows PowerShell:
+
+```powershell
+irm https://vectoree.ai/scripts/claude-vectoree-setup.ps1 | iex
+```
+
+`irm ... | iex` does not take `--force-new-key` as an argument. To get a new key, set the environment variable first:
+
+```powershell
+$env:VECTOREE_FORCE_NEW_KEY='1'
+irm https://vectoree.ai/scripts/claude-vectoree-setup.ps1 | iex
+```
+
+Run it again and choose **r** to restore the previous configuration.
+
+## Check it works
+
+Send a short prompt in Claude Code. If it answers, the request reached the gateway, and it appears in your usage in the console.
+
+You can also check the key outside Claude Code:
+
+```bash
+curl -s https://vectoree.ai/api/v1/models \
+  -H "Authorization: Bearer <your Vectoree key>"
+```
+
+## FAQ
+
+**Will this affect my own Claude account?**  
+Nothing is deleted. While the Vectoree values are set, requests use your Vectoree key. Remove them from the `env` block and restart Claude Code to go back.
+
+**Which file should I edit?**  
+`~/.claude/settings.json` in your user folder.
+
+**Which models can I use?**  
+Use model names from [Model Gateway](/models) in the `provider/model` form, with the `anthropic/` prefix for Claude models.
+
+**I get 401.**  
+The key is wrong, or it was rotated in the console and the old key no longer works. Use your current key.
+
+**I get 403.**  
+A project key needs the `gateway:chat` scope. For an employee key, your organization may have turned off Employee AI, your seat may be off, or the model may not be on the allowlist. See [Manage team AI access with employee keys](/employee-ai).
+
+**I get 429.**  
+A rate limit or a spend cap was reached. Check usage and caps in the console.
+
+**Requests still go to Anthropic.**  
+Claude Code did not reload the file. Quit it fully, check the `env` block is valid JSON, and start it again.
+
+## Known limits
+
+- The manual steps on this page are for the Claude Code command line. Claude Desktop can be configured with the one-click script.
+- Use `anthropic/` models. The setup on this page is written for Claude models.
+- Model names must match the catalog exactly.
+
+## Use another tool
+
+- [Use Codex with Vectoree](/codex)
+- [Use Cursor with Vectoree](/cursor)
+- [Manage team AI access with employee keys](/employee-ai)

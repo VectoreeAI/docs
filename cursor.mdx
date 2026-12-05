@@ -1,0 +1,73 @@
+---
+title: "Use Cursor with Vectoree"
+description: "Set a custom base URL and API key in Cursor to use Vectoree models. Includes known limits."
+---
+
+Use this page to make **Cursor** send model requests through Vectoree. You fill in two values in Cursor's settings and add one model name.
+
+## What you get
+
+- One Vectoree key for many models, billed pay as you go from your organization wallet.
+- Usage you can see in the console.
+- A team can use employee keys, so an admin controls keys, models and spend. See [Manage team AI access with employee keys](/employee-ai).
+
+## Before you start
+
+- Cursor is installed.
+- You have a Vectoree key: an employee key (`ek-ve-v1-...`) or a project key (`sk-ve-v1-...`). See [Manage team AI access with employee keys](/employee-ai) and [Project key](/project-key).
+- You know which model to add, such as `openai/gpt-6-sol`. Find model names in [Model Gateway](/models).
+
+## Connect in three steps
+
+**1. Get a key.** Copy your employee key from **My AI**, or create a project key. See [Manage team AI access with employee keys](/employee-ai) and [Project key](/project-key).
+
+**2. Fill in two values.** In Cursor, open Settings → Models, turn on **Override OpenAI Base URL**, then set:
+
+```text
+OpenAI API Key             <your Vectoree key>
+Override OpenAI Base URL   https://vectoree.ai/api/v1
+```
+
+Setting names can differ between Cursor versions. If you cannot find one, check Cursor's own documentation.
+
+**3. Add a model.** In the same Models settings, add `openai/gpt-6-sol` as a custom model, then choose it in the chat or Agent model picker. The name must match the catalog exactly.
+
+## Check it works
+
+Pick the model in Cursor, send a short message, and confirm you get an answer. The request appears in your usage in the console.
+
+You can also check the key and address outside Cursor:
+
+```bash
+curl -s https://vectoree.ai/api/v1/models \
+  -H "Authorization: Bearer <your Vectoree key>"
+```
+
+## FAQ
+
+**Will this change my other Cursor settings?**  
+You only add a key and a base URL. To stop using Vectoree, turn the base URL override off in the same settings.
+
+**I get 401.**  
+The key is wrong, or it was rotated in the console and the old key no longer works. Use your current key.
+
+**I get 403.**  
+A project key needs the `gateway:chat` scope. For an employee key, your organization may have turned off Employee AI, your seat may be off, or the model may not be on the allowlist. See [Manage team AI access with employee keys](/employee-ai).
+
+**I get 429.**  
+A rate limit or a spend cap was reached. Check usage and caps in the console.
+
+**The model is not found, or I get `BILLING_PRICE_NOT_CONFIGURED`.**  
+The model name is wrong or the model has no price yet. Copy the name from [Model Gateway](/models).
+
+## Known limits
+
+- Vectoree serves Cursor through its OpenAI-compatible chat endpoint, `/api/v1/chat/completions`.
+- Model names must match the catalog exactly, and you must add each model you want to use.
+- With an employee key, only models on your organization's allowlist work.
+
+## Use another tool
+
+- [Use Codex with Vectoree](/codex)
+- [Use Claude Code with Vectoree](/claude-code)
+- [Manage team AI access with employee keys](/employee-ai)

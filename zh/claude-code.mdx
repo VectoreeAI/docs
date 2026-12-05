@@ -1,0 +1,121 @@
+---
+title: "在 Claude Code 中使用 Vectoree"
+description: "通过 settings.json 配置，把 Claude Code 的请求接到 Vectoree 网关。"
+---
+
+用本页让 **Claude Code** 通过 Vectoree 发送模型请求，而不是走 Anthropic 账号。你只需要改一个文件：`~/.claude/settings.json`。
+
+## 能得到什么
+
+- 一个 Vectoree Key 调用多家模型，从组织钱包按量付费。
+- 在控制台查看用量。
+- 团队可以用员工 Key，由管理员管 Key、模型和花费。见 [用员工 Key 管理团队 AI 使用](/zh/employee-ai)。
+
+## 准备什么
+
+- 已安装 Claude Code。
+- 有一个 Vectoree Key：员工 Key（`ek-ve-v1-...`）或项目 Key（`sk-ve-v1-...`）。见 [用员工 Key 管理团队 AI 使用](/zh/employee-ai) 和 [项目 Key](/zh/project-key)。
+- 知道要用哪个模型，写成 `provider/model`，例如 `anthropic/claude-sonnet-5.5`。模型名可以在 [Model Gateway](/zh/models) 里查。
+
+## 三步接入
+
+**1. 拿到 Key。** 在**我的 AI** 里复制你的员工 Key，或者创建一把项目 Key。见 [用员工 Key 管理团队 AI 使用](/zh/employee-ai) 和 [项目 Key](/zh/project-key)。
+
+**2. 写入 `~/.claude/settings.json`。** 如果设置了 `CLAUDE_CONFIG_DIR`，就用那个目录代替 `~/.claude`。加上 `env` 块，文件里已有的设置要保留：
+
+```json
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "https://vectoree.ai/api",
+    "ANTHROPIC_AUTH_TOKEN": "<你的 Vectoree Key>",
+    "ANTHROPIC_MODEL": "anthropic/claude-sonnet-5.5"
+  }
+}
+```
+
+| 键 | 值 |
+| --- | --- |
+| `ANTHROPIC_BASE_URL` | `https://vectoree.ai/api`，不带 `/v1` |
+| `ANTHROPIC_AUTH_TOKEN` | 你的 Vectoree Key |
+| `ANTHROPIC_MODEL` | 模型名，例如 `anthropic/claude-sonnet-5.5` |
+
+文件写在用户目录下，不要把 Key 写进项目里的 `.claude/settings.json`，那个文件通常会被提交进仓库。
+
+**3. 重启 Claude Code。** 完全退出再重新打开，让它重新读取文件。
+
+### 一键配置（可选）
+
+不想手改文件，可以运行配置脚本。脚本会检测 Claude Code 命令行和 Claude 桌面端，并让你选择配置已检测到的全部客户端、只配命令行，或只配桌面端。需要新 Key 时，它会用浏览器帮你登录，让你选员工 Key 或项目 Key，备份当前的 Claude 配置，再写入 Vectoree 的设置。本机已有保存的 Key 会直接复用，没有才新建一把；不会作废你已有的 Key。要换新 Key，在命令末尾加 `--force-new-key` 再运行。
+
+macOS 或 Linux：
+
+```bash
+bash <(curl -fsSL https://vectoree.ai/scripts/claude-vectoree-setup.sh)
+```
+
+要换新 Key：
+
+```bash
+bash <(curl -fsSL https://vectoree.ai/scripts/claude-vectoree-setup.sh) --force-new-key
+```
+
+Windows PowerShell：
+
+```powershell
+irm https://vectoree.ai/scripts/claude-vectoree-setup.ps1 | iex
+```
+
+`irm ... | iex` 不能在后面追加 `--force-new-key`。要换新 Key，先设置环境变量再运行：
+
+```powershell
+$env:VECTOREE_FORCE_NEW_KEY='1'
+irm https://vectoree.ai/scripts/claude-vectoree-setup.ps1 | iex
+```
+
+再运行一次并选 **r**，可以恢复之前的配置。
+
+## 怎么确认接通
+
+在 Claude Code 里发一句简短的话，有回复就说明请求到了网关，控制台的用量里也会出现这次请求。
+
+也可以在 Claude Code 之外检查 Key：
+
+```bash
+curl -s https://vectoree.ai/api/v1/models \
+  -H "Authorization: Bearer <你的 Vectoree Key>"
+```
+
+## 常见问题
+
+**会影响我自己的 Claude 账号吗？**  
+不会删除任何东西。设置了 Vectoree 的值之后，请求使用你的 Vectoree Key。把它们从 `env` 块里删掉并重启 Claude Code，就回到原来的状态。
+
+**该改哪个文件？**  
+用户目录下的 `~/.claude/settings.json`。
+
+**能用哪些模型？**  
+用 [Model Gateway](/zh/models) 里 `provider/model` 写法的模型名，Claude 模型带 `anthropic/` 前缀。
+
+**返回 401。**  
+Key 填错了，或者已经在控制台轮换过、旧 Key 失效了。换成当前的 Key 即可。
+
+**返回 403。**  
+项目 Key 需要 `gateway:chat` 范围。员工 Key 则可能是组织关闭了员工 AI、你的席位被关闭，或模型不在白名单里，见 [用员工 Key 管理团队 AI 使用](/zh/employee-ai)。
+
+**返回 429。**  
+触发了限流或额度上限。在控制台查看用量和上限。
+
+**请求仍然发往 Anthropic。**  
+Claude Code 没有重新读取文件。完全退出，检查 `env` 块是合法 JSON，再重新打开。
+
+## 已知限制
+
+- 本页的手动步骤只适用于 Claude Code 命令行；Claude 桌面端可以用一键脚本配置。
+- 使用 `anthropic/` 开头的模型。本页的配置是按 Claude 模型写的。
+- 模型名必须和目录完全一致。
+
+## 其他工具
+
+- [在 Codex 中使用 Vectoree](/zh/codex)
+- [在 Cursor 中使用 Vectoree](/zh/cursor)
+- [用员工 Key 管理团队 AI 使用](/zh/employee-ai)

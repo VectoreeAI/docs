@@ -1,0 +1,57 @@
+---
+title: "Project key: let your app call Vectoree"
+sidebarTitle: "Project key"
+description: "What a project key is, how to get one, where it lives, and how it differs from an employee key."
+---
+
+A project key is for **your application**. Your app's backend uses it to call Vectoree's model gateway, auth, database, storage, Tool Hub and other services, and usage is billed to the organization wallet. It looks like `sk-ve-v1-...`.
+
+If you want team members to use models from Cursor, Claude Code or Codex, you need an employee key instead. See [Employee AI: connect your tools](/employee-ai).
+
+## Get a project key
+
+Pick one:
+
+- **CLI (recommended)**: run these in your app's repository. `link` lets you pick or create a project and writes the key into `.vectoree/`.
+
+  ```bash
+  npx @vectoree/cli login
+  npx @vectoree/cli link
+  ```
+
+- **Console**: sign in and open [API Keys](https://vectoree.ai/dashboard/api-keys), then create a key under the project. The full key is shown only once, so save it right away.
+
+For the full setup, see the [CLI quickstart](/quickstart).
+
+## Scopes
+
+Each project key carries scopes and can only call what they allow, for example:
+
+- `auth:*`: lets your backend call the auth APIs. See [Authentication](/auth).
+- `tools:*`: calls Tool Hub. See [Tool Hub](/tools).
+
+Keys created before Tool Hub launched don't include `tools:*`. Run `vectoree link` again to get one that does.
+
+## Where it lives
+
+A project key belongs on the server only, passed to your app as an environment variable:
+
+```bash
+VECTOREE_API_KEY=sk-ve-v1-... # server only
+```
+
+- Never put it in frontend code or in variables that get bundled for the browser, such as `NEXT_PUBLIC_` or `VITE_`.
+- Never commit it to a repository or paste it into a chat.
+- When the browser needs to identify the project, use the Publishable Key (`pk_...`). It can be public, but it can't stand in for a project key on server APIs.
+
+## How it differs from other keys
+
+| Key | Format | Who uses it | Where it lives |
+| --- | --- | --- | --- |
+| Project key | `sk-ve-v1-...` | Your application | App server environment variables |
+| Employee key | `ek-ve-v1-...` | Team members in coding tools | Each member's own tool config |
+| Publishable Key | `pk_...` | Identifies the project in the browser | Frontend, can be public |
+
+## Billing
+
+Usage from a project key is recorded under its organization and drawn from the organization wallet. Top up the wallet in the console before paid usage takes effect.

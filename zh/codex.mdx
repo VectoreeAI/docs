@@ -8,7 +8,7 @@ description: "一条命令，把 OpenAI Codex（CLI 或 ChatGPT 桌面端）切�
 你需要一个 Vectoree 账号。安装脚本用和 `npx @vectoree/cli login --use-device-code` 相同的 **device-code** 流程登录，然后让你选择：
 
 1. **项目 Key**（`sk-ve-v1-...`）— 选择项目并签发带范围的网关 Key
-2. **员工 Key**（`ek-ve-v1-...`）— 选择你有有效 Employee AI 席位的组织（会轮换该席位的 Key）
+2. **员工 Key**（`ek-ve-v1-...`）— 选择你有有效 Employee AI 席位的组织（本机已有保存的 Key 会直接复用，没有才新建一把；不会作废你已有的 Key）
 3. **粘贴**已有 Key（或设置 `VECTOREE_API_KEY` / 复用 `vectoree link` 写下的 `.vectoree/config.json`）
 
 不要使用实例主密钥（`ik_`）。
@@ -26,6 +26,19 @@ bash <(curl -fsSL https://vectoree.ai/scripts/codex-vectoree-setup.sh)
 ### Windows（PowerShell）
 
 ```powershell
+irm https://vectoree.ai/scripts/codex-vectoree-setup.ps1 | iex
+```
+
+本机已有保存的 Key 会直接复用，没有才新建一把；不会作废你已有的 Key。要换新 Key，在命令末尾加 `--force-new-key` 再运行：
+
+```bash
+bash <(curl -fsSL https://vectoree.ai/scripts/codex-vectoree-setup.sh) --force-new-key
+```
+
+`irm ... | iex` 不能在后面追加 `--force-new-key`。要换新 Key，在 PowerShell 里先设置环境变量再运行：
+
+```powershell
+$env:VECTOREE_FORCE_NEW_KEY='1'
 irm https://vectoree.ai/scripts/codex-vectoree-setup.ps1 | iex
 ```
 
@@ -48,7 +61,7 @@ https://raw.githubusercontent.com/VectoreeAI/vectoree-skills/main/skills/vectore
 
 1. 安装 Codex CLI（`npm install -g @openai/codex`）或 ChatGPT 桌面应用。
 2. 先启动一次，让 `~/.codex` 存在。
-3. 准备好 Vectoree 账号。优先菜单 **1**（项目 Key）或 **2**（员工 Key），脚本会打开浏览器并签发 Key。可选：设置 `VECTOREE_API_KEY` 跳过登录。
+3. 准备好 Vectoree 账号。本机已有保存的 Key 会直接复用；没有的话优先菜单 **1**（项目 Key）或 **2**（员工 Key），脚本会登录并新建一把。可选：设置 `VECTOREE_API_KEY` 跳过登录。
 
 ## 菜单做什么
 
@@ -201,5 +214,6 @@ Codex 需要模型目录才能解析 `model` slug。创建 `~/.codex/models.json
 
 ## 相关
 
+- [员工 AI：接入你的工具](/zh/employee-ai) — 使用员工 Key，以及换了新 Key 以后怎么更新本地配置
 - [CLI 接入](/zh/quickstart) — 安装 Skill、`login`、`link`、Tool Hub MCP
 - Agent 剧本 C07：[model-gateway.md](https://raw.githubusercontent.com/VectoreeAI/vectoree-skills/main/skills/vectoree/scenarios/model-gateway.md)
