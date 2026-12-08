@@ -2,6 +2,31 @@
 title: "Changelog"
 ---
 
+## 1.0.7 — 2026-12-08
+
+Vectoree Cloud 1.0.7 is here. This release updates the public site, adds organization billing exports, and fixes Model Gateway and Deploy issues, so you can reconcile usage and rely on gateway calls and hosting more consistently.
+
+### 🚀 New features
+
+* **Public site updates (Site)**
+  * The refreshed homepage and navigation on [vectoree.ai](https://vectoree.ai) link to Model Gateway, partners, and product capabilities.
+  * New on-site content explains **team AI management**—seats and keys inside an organization.
+  * **Team consultation / booking** modals keep showing their QR codes after a page refresh.
+  * Plan and allowance numbers on the site match the console.
+
+* **Organization billing exports (Billing)**
+  * In Organization → **Billing**, you can open **per-call model bills** and **export** statements for your tenant (including PDF).
+  * **Billing period presets** and **per-model usage exports** make month-end reconciliation faster.
+  * Exports can include **savings** and clearer **model-level** line items for finance review.
+  * Open the console at [Organization → Billing](https://vectoree.ai/dashboard/billing).
+
+### 🛠️ Fixes and improvements
+
+* **Model Gateway:** Fixed incorrect image-generation billing, some Claude Beta request failures, and unclear errors when cache parameters exceed limits. Gateway debug logs in the console are grouped by request and response.
+* **Deploy:** Fixed hosted builds failing in some environments. Example deploy domains in docs and prompts now use **vectoree.site**.
+
+---
+
 ## 1.0.6 — 2026-11-23
 
 Vectoree Cloud 1.0.6 is here. This release launches app hosting, opens Organization Pro subscriptions, lists new headline models in Model Gateway, and refines welcome-credit claiming, so you can deploy from GitHub and pay as you go for Model Gateway and Tool Hub in one flow.
