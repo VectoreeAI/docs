@@ -51,6 +51,7 @@
                   "database",
                   "storage",
                   "billing",
+                  "subscription",
                   "deploy",
                   "payments"
                 ]
@@ -138,6 +139,7 @@
                   "zh/database",
                   "zh/storage",
                   "zh/billing",
+                  "zh/subscription",
                   "zh/deploy",
                   "zh/payments"
                 ]
