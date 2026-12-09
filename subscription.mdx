@@ -1,0 +1,140 @@
+---
+title: "Subscription plans"
+description: "What Free and Pro include: price, monthly plan balance, member pricing, project and deployed-app limits, and the rate limits for each tier."
+---
+
+Vectoree subscriptions are per **organization**. Every organization starts on Free and can upgrade to Pro under **Organization > Billing** in the console. The numbers below come from the current plan configuration. When a plan changes, the pricing cards on the website and the console show the new numbers.
+
+## Free vs Pro
+
+| | Free | Pro |
+|---|---|---|
+| Price | $0 | $20 / month |
+| Monthly plan balance | None | $10 |
+| Member pricing | No | Yes |
+| Projects | Up to 20 | Up to 100 |
+| Deployed apps | Up to 1 | Up to 3 |
+| Rate-limit floor | None, starts at Tier 0 | Tier 3 |
+| Requests at a time | From 1 | From 50 |
+| Requests per minute | From 3 | From 200 |
+
+"From" means this is where the plan starts. The more your organization has paid in total, the higher its rate-limit tier. See "Rate-limit tiers" below.
+
+You can use Vectoree without a subscription. Top up the organization wallet and models and Tool Hub are charged at standard prices from the balance. See [Billing](/billing).
+
+## What each plan includes
+
+### Free
+
+- Up to 20 projects.
+- Up to 1 deployed app.
+- Rate limits start at Tier 0: 1 request at a time, up to 3 requests per minute. The tier goes up automatically as you top up.
+- Models and Tool Hub are charged at standard prices from the organization wallet.
+
+### Pro
+
+- $10 plan balance each month, used first to pay for model and Tool Hub usage.
+- Member pricing on models and Tool Hub.
+- Up to 100 projects.
+- Up to 3 deployed apps.
+- Rate-limit floor of Tier 3: at least 50 requests at a time and 200 requests per minute.
+
+## Monthly plan balance
+
+Each time a Pro billing period is paid, **$10 plan balance** is added to the organization wallet. It pays for [Model Gateway](/models) and [Tool Hub](/tools) usage.
+
+**Charge order.** Every charge is taken in this order:
+
+1. Plan balance
+2. Promotional credit (for example welcome credit or referral rewards)
+3. The balance you topped up yourself
+
+**Valid for the current period only.** Plan balance does not roll over:
+
+- On renewal, any unused plan balance from the previous period is cleared, then this period's $10 is added.
+- If you do not renew, the remaining plan balance is cleared when the service period ends.
+
+The balance you topped up yourself is not affected and does not expire.
+
+## Member pricing
+
+While subscribed to Pro, models and Tool Hub tools that have a member price are charged at that price. Everything else stays at the standard price. Member prices are set per model and per tool, so not every item has one.
+
+If the organization also has another discount, you are charged the lower of the two. Discounts do not stack.
+
+## Project limit
+
+When an organization reaches its project limit, creating another project fails with a "project limit reached" error and no project is created. Delete projects you no longer use, or upgrade to Pro, to create more.
+
+## Deployed-app limit
+
+When an organization reaches its limit of apps hosted with [Deploy](/deploy), deploying a new app is rejected. Updating an existing app (deploying the same project again) is not affected. Delete apps you no longer use, or upgrade to Pro, to deploy new ones.
+
+<Note>
+  One account can own several Free organizations, but only the earliest-created Free organizations get a deployed-app slot. The other Free organizations cannot deploy apps. Organizations on Pro are not affected.
+</Note>
+
+## Rate limits
+
+Rate limits control how fast your code can call Model Gateway and Tool Hub. The two numbers you will see most are:
+
+- **Requests at a time**: how many requests can be in progress at once. With a limit of 1, if you send a second request while the first answer is still being generated, the second one is rejected.
+- **Requests per minute**: how many requests you can send in one minute. Requests are counted in 60-second windows, and the count starts over in the next window.
+
+"Rate limit: Tier 0" on the website pricing card refers to the tier in the table above. Tier 0 allows 1 request at a time and up to 3 requests per minute. The card shows the tier each plan starts at.
+
+### Rate-limit tiers
+
+At any moment an organization is on one rate-limit tier. The tier sets every limit in this table:
+
+| Tier | Total paid from | Model Gateway: requests at a time | Model Gateway: requests per minute | Model Gateway: tokens per minute | Model Gateway: tokens per day | Tool Hub: requests at a time | Tool Hub: requests per minute |
+|---|---|---|---|---|---|---|---|
+| Tier 0 | $0 | 1 | 3 | 500,000 | 1,500,000 | 3 | 15 |
+| Tier 1 | $10 | 15 | 100 | 2,000,000 | Unlimited | 15 | 500 |
+| Tier 2 | $20 | 40 | 100 | 3,000,000 | Unlimited | 40 | 500 |
+| Tier 3 | $100 | 50 | 200 | 3,000,000 | Unlimited | 50 | 1,000 |
+| Tier 4 | $1,000 | 60 | 200 | 4,000,000 | Unlimited | 60 | 1,000 |
+| Tier 5 | $3,000 | 100 | 300 | 5,000,000 | Unlimited | 100 | 1,500 |
+| Tier 6 | $10,000 | 200 | 500 | 15,000,000 | Unlimited | 200 | 2,500 |
+| Tier 7 | $12,000 | 500 | 800 | 20,000,000 | Unlimited | 300 | 3,000 |
+| Tier 8 | $15,000 | 1,000 | 1,000 | 30,000,000 | Unlimited | 400 | 4,000 |
+
+- **Tokens per minute / per day**: the most tokens (input plus output) Model Gateway processes for the organization per minute and per day. The daily count resets at midnight Beijing time (UTC+8).
+- **Tool Hub** requests are counted separately and do not use up Model Gateway limits.
+
+### How your tier is set
+
+Your organization's tier is the higher of these two:
+
+1. **Payment tier**: the total your organization has successfully paid, matched against the "Total paid from" column. Wallet top-ups and Pro subscription payments both count. The tier goes up automatically after a payment. The total never goes down when you spend, so usage never lowers your tier, and how much you call the API does not change it either.
+2. **Plan floor**: while subscribed to Pro, the tier is at least Tier 3. Free has no floor.
+
+Examples:
+
+- A Free organization that has never paid: Tier 0.
+- A Free organization that has paid $30 in total: Tier 2.
+- A Pro organization that has paid $40 in total: the Tier 3 floor is higher than Tier 2, so Tier 3.
+- A Pro organization that has paid $1,200 in total: Tier 4 is higher than the floor, so Tier 4.
+- After canceling Pro: the floor no longer applies and the tier goes back to the payment tier.
+
+Vectoree can also assign a specific tier to an organization. In that case the assigned tier applies.
+
+**API key tiers.** Organization admins can set a lower tier on a single API key, including employee keys. Requests sent with that key are limited by both the key tier and the organization tier. A key tier cannot be higher than the organization tier.
+
+### What happens when you go over
+
+Requests over the limit are rejected right away with HTTP status **429** and error code `GATEWAY_RATE_LIMITED`. The `Retry-After` response header tells you how many seconds to wait:
+
+- Too many requests at a time: usually 1 second.
+- Too many requests or tokens in a minute: until the current minute ends.
+- Too many tokens in a day: until midnight Beijing time.
+
+### What to do
+
+- **Wait and retry**: wait for the number of seconds in `Retry-After`, then send the request again. Common AI SDKs and coding agents do this for you.
+- **Queue your requests**: for batch jobs, send requests one after another or in small batches instead of all at once.
+- **Move up a tier**: top up the organization wallet to reach the next tier automatically, or subscribe to Pro for a Tier 3 floor.
+
+## Subscribe and manage
+
+Subscribe, renew, or cancel Pro under **Organization > Billing** in the console. After you cancel, your benefits stay in place until the end of the paid service period, then the organization returns to Free.
